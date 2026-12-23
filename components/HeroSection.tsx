@@ -76,6 +76,12 @@ const HeroSection = () => {
               <MapPin className="w-5 h-5" />
               Localização
             </Link>
+            <Link
+              href="/atracoes-ibiuna"
+              className="inline-flex items-center justify-center gap-2 px-10 py-4 bg-primary-foreground/10 backdrop-blur-sm text-primary-foreground font-body font-semibold rounded-xl text-lg border border-primary-foreground/25 hover:bg-primary-foreground/20 transition-all duration-300"
+            >
+              Atrações da região
+            </Link>
           </motion.div>
 
           {/* Stats bar */}

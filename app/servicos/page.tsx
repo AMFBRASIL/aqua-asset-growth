@@ -5,7 +5,7 @@ import { SERVICOS_DISCLAIMER, servicosParceiros } from "@/lib/servicos";
 
 const title = "Serviços & Conveniências | Concierge Digital Ibiunature Aqua";
 const description =
-  "Concierge digital do Ibiunature Aqua Clube: padaria, Empório Paruru, farmácia e parceiros da região para facilitar sua estadia em Ibiúna – SP.";
+  "Concierge digital do Ibiunature Aqua: atendimento WhatsApp, produtos de parceiros e manuais de funcionamento do apartamento.";
 const canonical = `${SITE_URL}/servicos`;
 const ogImage = absoluteUrl("/assets/localizacao-piscina.png");
 
@@ -15,6 +15,9 @@ export const metadata: Metadata = {
   keywords: [
     "Ibiunature Aqua serviços",
     "concierge Ibiúna",
+    "Selfmart Aqua",
+    "hamburgueria Ibiúna",
+    "pizzaria Ibiúna",
     "padaria Ibiúna",
     "Empório Paruru",
     "farmácia Ibiúna",

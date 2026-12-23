@@ -6,6 +6,11 @@ export const WHATSAPP_E164 = "5511920069049";
 export const WHATSAPP_DISPLAY = "(11) 92006-9049";
 export const CONTACT_EMAIL = "promautone@gmail.com";
 export const INSTAGRAM_HANDLE = "ibiunatureoficial";
+export const INSTAGRAM_URL = `https://instagram.com/${INSTAGRAM_HANDLE}`;
+
+/** Facebook — Ibiunature / Recanto Hoteis */
+export const FACEBOOK_LABEL = "Recanto Hoteis · @ibiunatureoficial";
+export const FACEBOOK_URL = "https://www.facebook.com/ibiunatureoficial";
 
 export const WHATSAPP_MESSAGE_PREFIX = "Ola Dalbert cristiano , ";
 
@@ -21,7 +26,17 @@ export const WHATSAPP_MESSAGES = {
     "estou na página Airbnb do Ibiunature Aqua Clube e gostaria de ajuda para escolher o apartamento ideal para minha estadia. Pode me orientar?",
   airbnbAntesReservar:
     "já conheço os anúncios no Airbnb e gostaria de tirar uma última dúvida antes de reservar. Pode me ajudar?",
+  concierge:
+    "estou hospedado no Ibiunature Aqua Clube e gostaria de atendimento do Concierge. Pode me ajudar?",
+  cozinha:
+    "estou hospedado no Ibiunature Aqua e gostaria de contratar serviço de cozinha / lavar louça (café da manhã, almoço ou louça e lixo). Pode me ajudar?",
 } as const;
+
+export function whatsappCozinhaServico(servicoTitle: string, price: number) {
+  return whatsappUrl(
+    `estou hospedado no Ibiunature Aqua e quero contratar: ${servicoTitle} (${price.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 0 })}). Pode me ajudar?`
+  );
+}
 
 export function whatsappUrl(message: string) {
   const text = `${WHATSAPP_MESSAGE_PREFIX}${message.trim()}`;

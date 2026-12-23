@@ -10,6 +10,8 @@
 - Aluguel / unidades: https://aqua.ibiunature.com.br/alugar
 - Localização e Maps: https://aqua.ibiunature.com.br/localizacao
 - Serviços & Conveniências (concierge digital / QR nos apartamentos): https://aqua.ibiunature.com.br/servicos
+  - Produtos / parceiros: https://aqua.ibiunature.com.br/servicos/produtos
+  - Manuais / dúvidas de funcionamento: https://aqua.ibiunature.com.br/servicos/manuais
 - Contato: https://aqua.ibiunature.com.br/contato
 - Sitemap: https://aqua.ibiunature.com.br/sitemap.xml
 

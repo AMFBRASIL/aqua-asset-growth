@@ -322,6 +322,12 @@ export default function ConhecerPage() {
               >
                 Ver localização
               </Link>
+              <Link
+                href="/atracoes-ibiuna"
+                className="inline-flex items-center justify-center gap-2 px-10 py-5 bg-primary-foreground/10 border border-primary-foreground/25 text-primary-foreground font-body font-semibold rounded-xl text-lg hover:bg-primary-foreground/20 transition-all"
+              >
+                Atrações da região
+              </Link>
             </div>
           </motion.div>
         </div>

@@ -1,0 +1,172 @@
+import { randomUUID } from "node:crypto";
+import { ensureCheckinSchema, query } from "@/lib/db";
+import type { CheckinEmailResults } from "@/lib/mailgun";
+
+export type CheckinListItem = {
+  id: string;
+  nome: string;
+  email: string;
+  telefone: string;
+  signedAt: string;
+  signedAtLocal: string;
+  photoCount: number;
+  emailContratosTo: string | null;
+  emailContratosStatus: string | null;
+  emailHospedeStatus: string | null;
+  emailError: string | null;
+};
+
+export type CheckinDetail = CheckinListItem & {
+  contractVersion: string;
+  signatureDataUrl: string;
+  photos: string[];
+};
+
+type CheckinRow = {
+  id: string;
+  nome: string;
+  email: string;
+  telefone: string;
+  signed_at: string | Date;
+  signed_at_local: string;
+  photo_count: number | string;
+  email_contratos_to: string | null;
+  email_contratos_status: string | null;
+  email_hospede_status: string | null;
+  email_error: string | null;
+  contract_version?: string;
+  signature_data_url?: string;
+};
+
+function toIso(value: string | Date) {
+  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+}
+
+function mapListItem(row: CheckinRow): CheckinListItem {
+  return {
+    id: row.id,
+    nome: row.nome,
+    email: row.email,
+    telefone: row.telefone,
+    signedAt: toIso(row.signed_at),
+    signedAtLocal: row.signed_at_local,
+    photoCount: Number(row.photo_count) || 0,
+    emailContratosTo: row.email_contratos_to,
+    emailContratosStatus: row.email_contratos_status,
+    emailHospedeStatus: row.email_hospede_status,
+    emailError: row.email_error,
+  };
+}
+
+export async function saveCheckin(input: {
+  nome: string;
+  email: string;
+  telefone: string;
+  contractVersion: string;
+  signedAtIso: string;
+  signedAtLocal: string;
+  signatureDataUrl: string;
+  photoDataUrls: string[];
+}): Promise<string> {
+  await ensureCheckinSchema();
+  const id = randomUUID();
+
+  await query(
+    `INSERT INTO checkins (
+      id, nome, email, telefone, aceite, contract_version,
+      signed_at, signed_at_local, signature_data_url
+    ) VALUES ($1,$2,$3,$4,true,$5,$6,$7,$8)`,
+    [
+      id,
+      input.nome,
+      input.email,
+      input.telefone,
+      input.contractVersion,
+      input.signedAtIso,
+      input.signedAtLocal,
+      input.signatureDataUrl,
+    ]
+  );
+
+  for (let i = 0; i < input.photoDataUrls.length; i++) {
+    await query(
+      `INSERT INTO checkin_photos (id, checkin_id, sort_order, data_url)
+       VALUES ($1,$2,$3,$4)`,
+      [randomUUID(), id, i + 1, input.photoDataUrls[i]]
+    );
+  }
+
+  return id;
+}
+
+export async function updateCheckinEmailStatus(
+  id: string,
+  results: CheckinEmailResults
+): Promise<void> {
+  await ensureCheckinSchema();
+  const errors = [results.contratos.error, results.hospede.error].filter(Boolean).join(" | ");
+  await query(
+    `UPDATE checkins SET
+      email_contratos_to = $2,
+      email_contratos_status = $3,
+      email_contratos_id = $4,
+      email_hospede_status = $5,
+      email_hospede_id = $6,
+      email_error = $7
+     WHERE id = $1`,
+    [
+      id,
+      results.contratos.to,
+      results.contratos.ok ? "accepted" : "failed",
+      results.contratos.id || null,
+      results.hospede.ok ? "accepted" : "failed",
+      results.hospede.id || null,
+      errors || null,
+    ]
+  );
+}
+
+export async function listCheckins(): Promise<CheckinListItem[]> {
+  await ensureCheckinSchema();
+  const rows = await query<CheckinRow>(
+    `SELECT
+        c.id, c.nome, c.email, c.telefone, c.signed_at, c.signed_at_local,
+        c.email_contratos_to, c.email_contratos_status, c.email_hospede_status, c.email_error,
+        COUNT(p.id)::int AS photo_count
+     FROM checkins c
+     LEFT JOIN checkin_photos p ON p.checkin_id = c.id
+     GROUP BY c.id
+     ORDER BY c.signed_at DESC`
+  );
+  return rows.map(mapListItem);
+}
+
+export async function getCheckin(id: string): Promise<CheckinDetail | null> {
+  await ensureCheckinSchema();
+  const rows = await query<CheckinRow>(
+    `SELECT
+        c.id, c.nome, c.email, c.telefone, c.signed_at, c.signed_at_local,
+        c.email_contratos_to, c.email_contratos_status, c.email_hospede_status, c.email_error,
+        c.contract_version, c.signature_data_url,
+        COUNT(p.id)::int AS photo_count
+     FROM checkins c
+     LEFT JOIN checkin_photos p ON p.checkin_id = c.id
+     WHERE c.id = $1
+     GROUP BY c.id`,
+    [id]
+  );
+  const row = rows[0];
+  if (!row?.signature_data_url || !row.contract_version) return null;
+
+  const photos = await query<{ data_url: string }>(
+    `SELECT data_url FROM checkin_photos WHERE checkin_id = $1 ORDER BY sort_order ASC`,
+    [id]
+  );
+
+  return {
+    ...mapListItem(row),
+    contractVersion: row.contract_version,
+    signatureDataUrl: row.signature_data_url,
+    photos: photos.map((p) => p.data_url),
+  };
+}

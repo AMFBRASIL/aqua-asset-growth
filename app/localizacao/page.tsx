@@ -181,7 +181,10 @@ export default function LocalizacaoPage() {
             Perto de <span className="text-gradient-nature">tudo</span>
           </h2>
           <p className="text-muted-foreground font-body max-w-2xl mx-auto">
-            Pontos de interesse, natureza e lazer ao redor do empreendimento.
+            Pontos de interesse, natureza e lazer ao redor do empreendimento.{" "}
+            <Link href="/atracoes-ibiuna" className="text-primary font-semibold hover:underline">
+              Ver guia completo de atrações
+            </Link>
           </p>
         </div>
 
