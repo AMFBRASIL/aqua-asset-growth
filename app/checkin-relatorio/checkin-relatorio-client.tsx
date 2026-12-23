@@ -294,37 +294,40 @@ export default function CheckinRelatorioClient() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="checkin-detalhe-titulo"
-            className="relative z-10 flex h-full w-full max-w-[440px] flex-col bg-white shadow-[-24px_0_60px_-28px_rgba(18,61,53,0.55)]"
+            className="relative z-10 flex h-full w-full flex-col bg-[#F7FAF8] shadow-[-28px_0_80px_-24px_rgba(18,61,53,0.55)] sm:max-w-[min(920px,94vw)]"
           >
-            <div className="relative h-44 shrink-0 overflow-hidden">
+            <div className="relative h-56 shrink-0 overflow-hidden sm:h-64">
               <div
                 className="absolute inset-0 bg-cover bg-center"
                 style={{ backgroundImage: "url(/assets/resort-pool.jpg)" }}
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#123D35] via-[#123D35]/45 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#123D35] via-[#123D35]/50 to-[#123D35]/15" />
               <button
                 type="button"
                 onClick={closeDetail}
-                className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm"
+                className="absolute right-5 top-5 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-white/15 text-white backdrop-blur-sm"
                 aria-label="Fechar"
               >
                 <X className="h-5 w-5" />
               </button>
-              <div className="absolute inset-x-0 bottom-0 px-5 pb-4">
+              <div className="absolute inset-x-0 bottom-0 px-6 pb-5 sm:px-8">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9BE7E2]">
                   Check-in digital
                 </p>
                 <h2
                   id="checkin-detalhe-titulo"
-                  className="mt-1 text-2xl font-bold text-white"
+                  className="mt-1 text-[28px] font-bold leading-tight text-white sm:text-[32px]"
                   style={{ fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif' }}
                 >
                   {detail?.nome || selected?.nome || "Detalhes"}
                 </h2>
+                <p className="mt-2 text-[14px] text-white/80">
+                  {detail?.signedAtLocal || selected?.signedAtLocal || "Carregando registro completo"}
+                </p>
               </div>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-8">
               {detailLoading ? (
                 <div className="flex items-center gap-2 text-sm text-[#263238]/55">
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -335,113 +338,129 @@ export default function CheckinRelatorioClient() {
                   {detailError}
                 </p>
               ) : detail ? (
-                <div className="space-y-5">
-                  <section>
-                    <p className="mb-3 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#18B8B0]">
-                      Dados do hóspede
-                    </p>
-                    <dl className="space-y-3 rounded-2xl bg-[#F8FAF8] p-4 text-[14px] text-[#123D35]">
-                      <div>
-                        <dt className="text-[12px] text-[#263238]/55">Nome</dt>
-                        <dd className="font-medium">{detail.nome}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-[12px] text-[#263238]/55">E-mail</dt>
-                        <dd className="break-all font-medium">{detail.email}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-[12px] text-[#263238]/55">Telefone</dt>
-                        <dd className="font-medium">{detail.telefone}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-[12px] text-[#263238]/55">Assinado em</dt>
-                        <dd className="font-medium">{detail.signedAtLocal}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-[12px] text-[#263238]/55">Versão do termo</dt>
-                        <dd className="font-medium">{detail.contractVersion}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-[12px] text-[#263238]/55">Registro</dt>
-                        <dd className="break-all font-medium">{detail.id}</dd>
-                      </div>
-                    </dl>
-                  </section>
-
-                  <section>
-                    <p className="mb-3 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#18B8B0]">
-                      Acompanhantes
-                    </p>
-                    {(detail.companions || []).length ? (
-                      <ul className="space-y-2">
-                        {detail.companions.map((nome, i) => (
-                          <li
-                            key={`${detail.id}-acompanhante-${i}`}
-                            className="rounded-2xl bg-[#F8FAF8] px-4 py-3 text-[14px] font-medium text-[#123D35]"
-                          >
-                            {nome}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="text-[14px] text-[#263238]/55">Nenhum acompanhante informado.</p>
-                    )}
-                  </section>
-
-                  <section>
-                    <p className="mb-3 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#18B8B0]">
-                      Envio dos e-mails
-                    </p>
-                    <div className="space-y-2">
-                      <p className={`rounded-2xl px-4 py-3 text-[13px] font-medium ${emailTone(detail.emailContratosStatus)}`}>
-                        Contratos{detail.emailContratosTo ? ` · ${detail.emailContratosTo}` : ""}:{" "}
-                        {emailLabel(detail.emailContratosStatus)}
+                <div className="grid gap-5 md:grid-cols-[1.05fr_0.95fr]">
+                  <div className="space-y-5">
+                    <section className="rounded-[1.4rem] border border-[#123D35]/08 bg-white p-5 shadow-[0_12px_28px_-22px_rgba(18,61,53,0.35)]">
+                      <p className="mb-4 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#18B8B0]">
+                        Dados do hóspede
                       </p>
-                      <p className={`rounded-2xl px-4 py-3 text-[13px] font-medium ${emailTone(detail.emailHospedeStatus)}`}>
-                        Hóspede · {detail.email}: {emailLabel(detail.emailHospedeStatus)}
+                      <dl className="grid gap-4">
+                        <div>
+                          <dt className="text-[12px] text-[#263238]/55">Nome</dt>
+                          <dd className="mt-1 text-[16px] font-semibold text-[#123D35]">{detail.nome}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-[12px] text-[#263238]/55">E-mail</dt>
+                          <dd className="mt-1 break-all text-[15px] font-medium text-[#123D35]">{detail.email}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-[12px] text-[#263238]/55">Telefone</dt>
+                          <dd className="mt-1 text-[15px] font-medium text-[#123D35]">{detail.telefone}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-[12px] text-[#263238]/55">Assinado em</dt>
+                          <dd className="mt-1 text-[15px] font-medium text-[#123D35]">{detail.signedAtLocal}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-[12px] text-[#263238]/55">Versão do termo</dt>
+                          <dd className="mt-1 text-[15px] font-medium text-[#123D35]">{detail.contractVersion}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-[12px] text-[#263238]/55">Registro</dt>
+                          <dd className="mt-1 break-all text-[13px] font-medium text-[#123D35]">{detail.id}</dd>
+                        </div>
+                      </dl>
+                    </section>
+
+                    <section className="rounded-[1.4rem] border border-[#123D35]/08 bg-white p-5 shadow-[0_12px_28px_-22px_rgba(18,61,53,0.35)]">
+                      <p className="mb-4 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#18B8B0]">
+                        Acompanhantes
                       </p>
-                      {detail.emailError ? (
-                        <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-700">
-                          {detail.emailError}
+                      {(detail.companions || []).length ? (
+                        <ul className="grid gap-2 sm:grid-cols-2">
+                          {detail.companions.map((nome, i) => (
+                            <li
+                              key={`${detail.id}-acompanhante-${i}`}
+                              className="rounded-2xl bg-[#F4F7F5] px-4 py-3 text-[15px] font-medium text-[#123D35]"
+                            >
+                              {nome}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-[14px] text-[#263238]/55">Nenhum acompanhante informado.</p>
+                      )}
+                    </section>
+
+                    <section className="rounded-[1.4rem] border border-[#123D35]/08 bg-white p-5 shadow-[0_12px_28px_-22px_rgba(18,61,53,0.35)]">
+                      <p className="mb-4 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#18B8B0]">
+                        Envio dos e-mails
+                      </p>
+                      <div className="space-y-2">
+                        <p className={`rounded-2xl px-4 py-3 text-[14px] font-medium ${emailTone(detail.emailContratosStatus)}`}>
+                          Contratos{detail.emailContratosTo ? ` · ${detail.emailContratosTo}` : ""}:{" "}
+                          {emailLabel(detail.emailContratosStatus)}
                         </p>
-                      ) : null}
-                    </div>
-                  </section>
-
-                  <section>
-                    <p className="mb-3 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#18B8B0]">
-                      Assinatura
-                    </p>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={detail.signatureDataUrl}
-                      alt={`Assinatura de ${detail.nome}`}
-                      className="w-full rounded-2xl border border-[#123D35]/10 bg-white"
-                    />
-                  </section>
-
-                  {detail.photos.length ? (
-                    <section>
-                      <p className="mb-3 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#18B8B0]">
-                        Fotos
-                      </p>
-                      <div className="grid grid-cols-2 gap-2">
-                        {detail.photos.map((src, i) => (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            key={`${detail.id}-foto-${i}`}
-                            src={src}
-                            alt={`Foto ${i + 1} de ${detail.nome}`}
-                            className="aspect-square rounded-2xl object-cover"
-                          />
-                        ))}
+                        <p className={`rounded-2xl px-4 py-3 text-[14px] font-medium ${emailTone(detail.emailHospedeStatus)}`}>
+                          Hóspede · {detail.email}: {emailLabel(detail.emailHospedeStatus)}
+                        </p>
+                        {detail.emailError ? (
+                          <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-700">
+                            {detail.emailError}
+                          </p>
+                        ) : null}
                       </div>
                     </section>
-                  ) : null}
+                  </div>
+
+                  <div className="space-y-5">
+                    <section className="rounded-[1.4rem] border border-[#123D35]/08 bg-white p-5 shadow-[0_12px_28px_-22px_rgba(18,61,53,0.35)]">
+                      <p className="mb-4 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#18B8B0]">
+                        Assinatura
+                      </p>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={detail.signatureDataUrl}
+                        alt={`Assinatura de ${detail.nome}`}
+                        className="min-h-[180px] w-full rounded-2xl border border-[#123D35]/10 bg-white object-contain p-3"
+                      />
+                    </section>
+
+                    <section className="rounded-[1.4rem] border border-[#123D35]/08 bg-white p-5 shadow-[0_12px_28px_-22px_rgba(18,61,53,0.35)]">
+                      <p className="mb-4 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#18B8B0]">
+                        Fotos
+                      </p>
+                      {detail.photos.length ? (
+                        <div className="grid grid-cols-2 gap-3">
+                          {detail.photos.map((src, i) => (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              key={`${detail.id}-foto-${i}`}
+                              src={src}
+                              alt={`Foto ${i + 1} de ${detail.nome}`}
+                              className="aspect-square rounded-2xl object-cover"
+                            />
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-[14px] text-[#263238]/55">Nenhuma foto enviada neste check-in.</p>
+                      )}
+                    </section>
+                  </div>
                 </div>
               ) : (
                 <p className="text-sm text-[#263238]/55">Não foi possível carregar este check-in.</p>
               )}
+            </div>
+
+            <div className="shrink-0 border-t border-[#123D35]/08 bg-white px-5 py-4 sm:px-8">
+              <button
+                type="button"
+                onClick={closeDetail}
+                className="inline-flex min-h-[48px] w-full items-center justify-center rounded-2xl bg-[#123D35] text-[15px] font-semibold text-white"
+              >
+                Fechar detalhes
+              </button>
             </div>
           </aside>
         </div>
