@@ -129,15 +129,23 @@ export async function listCheckins(): Promise<CheckinListItem[]> {
     `SELECT
         c.id, c.nome, c.email, c.telefone, c.signed_at, c.signed_at_local,
         c.email_contratos_to, c.email_contratos_status, c.email_hospede_status, c.email_error,
-        COUNT(p.id)::int AS photo_count,
-        (SELECT STRING_AGG(cpn.nome, E'\n' ORDER BY cpn.sort_order)
-           FROM checkin_companions cpn WHERE cpn.checkin_id = c.id) AS companion_names
+        (SELECT COUNT(*) FROM checkin_photos p WHERE p.checkin_id = c.id) AS photo_count
      FROM checkins c
-     LEFT JOIN checkin_photos p ON p.checkin_id = c.id
-     GROUP BY c.id
      ORDER BY c.signed_at DESC`
   );
-  return rows.map(mapListItem);
+  const companionRows = await query<{ checkin_id: string; nome: string }>(
+    `SELECT checkin_id, nome FROM checkin_companions ORDER BY checkin_id ASC, sort_order ASC`
+  );
+  const companionsByCheckin = new Map<string, string[]>();
+  for (const row of companionRows) {
+    const list = companionsByCheckin.get(row.checkin_id) || [];
+    list.push(row.nome);
+    companionsByCheckin.set(row.checkin_id, list);
+  }
+  return rows.map((row) => ({
+    ...mapListItem(row),
+    companions: companionsByCheckin.get(row.id) || [],
+  }));
 }
 
 export async function getCheckin(id: string): Promise<CheckinDetail | null> {
@@ -147,13 +155,9 @@ export async function getCheckin(id: string): Promise<CheckinDetail | null> {
         c.id, c.nome, c.email, c.telefone, c.signed_at, c.signed_at_local,
         c.email_contratos_to, c.email_contratos_status, c.email_hospede_status, c.email_error,
         c.contract_version, c.signature_data_url,
-        COUNT(p.id)::int AS photo_count,
-        (SELECT STRING_AGG(cpn.nome, E'\n' ORDER BY cpn.sort_order)
-           FROM checkin_companions cpn WHERE cpn.checkin_id = c.id) AS companion_names
+        (SELECT COUNT(*) FROM checkin_photos p WHERE p.checkin_id = c.id) AS photo_count
      FROM checkins c
-     LEFT JOIN checkin_photos p ON p.checkin_id = c.id
-     WHERE c.id = $1
-     GROUP BY c.id`,
+     WHERE c.id = $1`,
     [id]
   );
   const row = rows[0];
