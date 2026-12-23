@@ -9,6 +9,7 @@ import { sendCheckinContractEmails } from "@/lib/mailgun";
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_PHOTOS = 5;
+const MAX_COMPANIONS = 12;
 
 function formatBrazilDateTime(d: Date): string {
   return new Intl.DateTimeFormat("pt-BR", {
@@ -16,6 +17,21 @@ function formatBrazilDateTime(d: Date): string {
     dateStyle: "full",
     timeStyle: "medium",
   }).format(d);
+}
+
+function parseCompanions(raw: unknown): string[] | null {
+  if (raw == null) return [];
+  if (!Array.isArray(raw)) return null;
+  if (raw.length > MAX_COMPANIONS) return null;
+  const names: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string") return null;
+    const nome = item.trim();
+    if (!nome) continue;
+    if (nome.length < 2 || nome.length > 120) return null;
+    names.push(nome);
+  }
+  return names;
 }
 
 function parsePhotoList(raw: unknown): string[] {
@@ -42,6 +58,7 @@ export async function POST(request: Request) {
     const signatureDataUrl =
       typeof json.signatureDataUrl === "string" ? json.signatureDataUrl.trim() : "";
     const photoDataUrls = parsePhotoList(json.photoDataUrls);
+    const companions = parseCompanions(json.acompanhantes);
 
     if (!nome || nome.length < 3 || nome.length > 120) {
       return NextResponse.json({ error: "Informe o nome completo." }, { status: 400 });
@@ -51,6 +68,12 @@ export async function POST(request: Request) {
     }
     if (!telefone || telefone.length < 8 || telefone.length > 40) {
       return NextResponse.json({ error: "Telefone inválido." }, { status: 400 });
+    }
+    if (!companions) {
+      return NextResponse.json(
+        { error: "Informe o nome de cada acompanhante." },
+        { status: 400 }
+      );
     }
     if (!aceite) {
       return NextResponse.json({ error: "É necessário aceitar as cláusulas." }, { status: 400 });
@@ -73,6 +96,7 @@ export async function POST(request: Request) {
       signedAtIso,
       signedAtLocal,
       signatureDataUrl,
+      acompanhantes: companions,
     });
 
     const htmlBody = formatContractHtml({
@@ -82,6 +106,7 @@ export async function POST(request: Request) {
       signedAtIso,
       signedAtLocal,
       signatureInlineCid: true,
+      acompanhantes: companions,
     });
 
     const checkinId = await saveCheckin({
@@ -93,6 +118,7 @@ export async function POST(request: Request) {
       signedAtLocal,
       signatureDataUrl,
       photoDataUrls,
+      companions,
     });
 
     let emailsSent = false;

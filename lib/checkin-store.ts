@@ -1,26 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { ensureCheckinSchema, query } from "@/lib/db";
+import type { CheckinDetail, CheckinListItem } from "@/lib/checkin-types";
 import type { CheckinEmailResults } from "@/lib/mailgun";
 
-export type CheckinListItem = {
-  id: string;
-  nome: string;
-  email: string;
-  telefone: string;
-  signedAt: string;
-  signedAtLocal: string;
-  photoCount: number;
-  emailContratosTo: string | null;
-  emailContratosStatus: string | null;
-  emailHospedeStatus: string | null;
-  emailError: string | null;
-};
-
-export type CheckinDetail = CheckinListItem & {
-  contractVersion: string;
-  signatureDataUrl: string;
-  photos: string[];
-};
+export type { CheckinDetail, CheckinListItem };
 
 type CheckinRow = {
   id: string;
@@ -30,6 +13,7 @@ type CheckinRow = {
   signed_at: string | Date;
   signed_at_local: string;
   photo_count: number | string;
+  companion_names: string | null;
   email_contratos_to: string | null;
   email_contratos_status: string | null;
   email_hospede_status: string | null;
@@ -51,6 +35,10 @@ function mapListItem(row: CheckinRow): CheckinListItem {
     signedAt: toIso(row.signed_at),
     signedAtLocal: row.signed_at_local,
     photoCount: Number(row.photo_count) || 0,
+    companions: (row.companion_names || "")
+      .split("\n")
+      .map((n) => n.trim())
+      .filter(Boolean),
     emailContratosTo: row.email_contratos_to,
     emailContratosStatus: row.email_contratos_status,
     emailHospedeStatus: row.email_hospede_status,
@@ -67,6 +55,7 @@ export async function saveCheckin(input: {
   signedAtLocal: string;
   signatureDataUrl: string;
   photoDataUrls: string[];
+  companions: string[];
 }): Promise<string> {
   await ensureCheckinSchema();
   const id = randomUUID();
@@ -93,6 +82,14 @@ export async function saveCheckin(input: {
       `INSERT INTO checkin_photos (id, checkin_id, sort_order, data_url)
        VALUES ($1,$2,$3,$4)`,
       [randomUUID(), id, i + 1, input.photoDataUrls[i]]
+    );
+  }
+
+  for (let i = 0; i < input.companions.length; i++) {
+    await query(
+      `INSERT INTO checkin_companions (id, checkin_id, sort_order, nome)
+       VALUES ($1,$2,$3,$4)`,
+      [randomUUID(), id, i + 1, input.companions[i]]
     );
   }
 
@@ -132,7 +129,9 @@ export async function listCheckins(): Promise<CheckinListItem[]> {
     `SELECT
         c.id, c.nome, c.email, c.telefone, c.signed_at, c.signed_at_local,
         c.email_contratos_to, c.email_contratos_status, c.email_hospede_status, c.email_error,
-        COUNT(p.id)::int AS photo_count
+        COUNT(p.id)::int AS photo_count,
+        (SELECT STRING_AGG(cpn.nome, E'\n' ORDER BY cpn.sort_order)
+           FROM checkin_companions cpn WHERE cpn.checkin_id = c.id) AS companion_names
      FROM checkins c
      LEFT JOIN checkin_photos p ON p.checkin_id = c.id
      GROUP BY c.id
@@ -148,7 +147,9 @@ export async function getCheckin(id: string): Promise<CheckinDetail | null> {
         c.id, c.nome, c.email, c.telefone, c.signed_at, c.signed_at_local,
         c.email_contratos_to, c.email_contratos_status, c.email_hospede_status, c.email_error,
         c.contract_version, c.signature_data_url,
-        COUNT(p.id)::int AS photo_count
+        COUNT(p.id)::int AS photo_count,
+        (SELECT STRING_AGG(cpn.nome, E'\n' ORDER BY cpn.sort_order)
+           FROM checkin_companions cpn WHERE cpn.checkin_id = c.id) AS companion_names
      FROM checkins c
      LEFT JOIN checkin_photos p ON p.checkin_id = c.id
      WHERE c.id = $1
@@ -162,9 +163,14 @@ export async function getCheckin(id: string): Promise<CheckinDetail | null> {
     `SELECT data_url FROM checkin_photos WHERE checkin_id = $1 ORDER BY sort_order ASC`,
     [id]
   );
+  const companions = await query<{ nome: string }>(
+    `SELECT nome FROM checkin_companions WHERE checkin_id = $1 ORDER BY sort_order ASC`,
+    [id]
+  );
 
   return {
     ...mapListItem(row),
+    companions: companions.map((c) => c.nome),
     contractVersion: row.contract_version,
     signatureDataUrl: row.signature_data_url,
     photos: photos.map((p) => p.data_url),

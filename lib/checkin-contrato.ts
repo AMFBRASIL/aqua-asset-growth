@@ -127,7 +127,9 @@ export function formatContractPlainText(params: {
   signedAtIso: string;
   signedAtLocal: string;
   signatureDataUrl?: string;
+  acompanhantes?: string[];
 }): string {
+  const acompanhantes = (params.acompanhantes || []).map((n) => n.trim()).filter(Boolean);
   const lines: string[] = [
     "IBIUNATURE AQUA RESORT — TERMO DE CHECK-IN DIGITAL",
     `Versão: ${CHECKIN_CONTRACT_VERSION}`,
@@ -139,6 +141,11 @@ export function formatContractPlainText(params: {
     `Telefone: ${params.telefone}`,
     `Assinado em: ${params.signedAtLocal}`,
     `Registro (ISO): ${params.signedAtIso}`,
+    "",
+    "ACOMPANHANTES",
+    ...(acompanhantes.length
+      ? acompanhantes.map((nome, i) => `${i + 1}. ${nome}`)
+      : ["Nenhum acompanhante informado."]),
     "",
     "AVISO CRÍTICO — PISCINA E CRIANÇAS",
     CHECKIN_POOL_CHILDREN_ALERT,
@@ -179,7 +186,14 @@ export function formatContractHtml(params: {
   /** Se true, usa cid:assinatura.png (anexo inline). Senão tenta data URL. */
   signatureInlineCid?: boolean;
   signatureDataUrl?: string;
+  acompanhantes?: string[];
 }): string {
+  const acompanhantes = (params.acompanhantes || []).map((n) => n.trim()).filter(Boolean);
+  const acompanhantesHtml = acompanhantes.length
+    ? `<ul style="padding-left:18px;margin:0 0 18px;font-size:13px;line-height:1.6;">${acompanhantes
+        .map((nome) => `<li>${escapeHtml(nome)}</li>`)
+        .join("")}</ul>`
+    : `<p style="margin:0 0 18px;font-size:13px;color:#666;">Nenhum acompanhante informado.</p>`;
   const highlightsHtml = checkinHighlights
     .map((h) => `<li style="margin:0 0 6px;">${escapeHtml(h)}</li>`)
     .join("");
@@ -216,6 +230,8 @@ export function formatContractHtml(params: {
       <li><strong>Data/hora:</strong> ${escapeHtml(params.signedAtLocal)}</li>
       <li><strong>Registro (ISO):</strong> ${escapeHtml(params.signedAtIso)}</li>
     </ul>
+    <h2 style="font-size:14px;color:#123D35;margin:0 0 8px;">ACOMPANHANTES</h2>
+    ${acompanhantesHtml}
     <div style="background:#fff5f5;border:1px solid #f5c2c2;border-radius:12px;padding:14px 16px;margin:0 0 18px;">
       <p style="margin:0 0 6px;font-size:12px;font-weight:bold;color:#b42318;letter-spacing:0.04em;text-transform:uppercase;">Aviso crítico — piscina e crianças</p>
       <p style="margin:0;font-size:13px;line-height:1.55;color:#7a271a;">${escapeHtml(CHECKIN_POOL_CHILDREN_ALERT)}</p>

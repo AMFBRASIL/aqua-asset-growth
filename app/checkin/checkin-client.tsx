@@ -17,6 +17,8 @@ import {
   ChevronDown,
   Eraser,
   Loader2,
+  Minus,
+  Plus,
   X,
 } from "lucide-react";
 import {
@@ -44,6 +46,7 @@ export default function CheckinClient() {
   });
   const [showFullContract, setShowFullContract] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
+  const [acompanhantes, setAcompanhantes] = useState<string[]>([]);
   const [hasStroke, setHasStroke] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
@@ -173,6 +176,11 @@ export default function CheckinClient() {
       setError("Informe um telefone com DDD.");
       return;
     }
+    const companions = acompanhantes.map((n) => n.trim());
+    if (companions.some((n) => n.length < 2)) {
+      setError("Informe o nome de cada acompanhante.");
+      return;
+    }
     if (!form.aceite) {
       setError("Marque que leu e aceita as cláusulas.");
       return;
@@ -190,6 +198,9 @@ export default function CheckinClient() {
       pushLog("Processando...");
       await sleep(350);
       pushLog(`Validando dados de ${nome}...`);
+      if (companions.length) {
+        pushLog(`Acompanhantes: ${companions.join(", ")}`);
+      }
       await sleep(280);
 
       pushLog("Capturando assinatura (imagem PNG)...");
@@ -219,6 +230,7 @@ export default function CheckinClient() {
           aceite: true,
           signatureDataUrl,
           photoDataUrls: photos,
+          acompanhantes: companions,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -427,6 +439,63 @@ export default function CheckinClient() {
                 className="min-h-[56px] w-full rounded-2xl border border-[#123D35]/15 bg-[#F8FAF8] px-4 text-[17px] text-[#123D35] outline-none ring-[#18B8B0] placeholder:text-[#123D35]/35 focus:border-[#18B8B0] focus:ring-2"
               />
             </label>
+          </div>
+        </section>
+
+        <section className="rounded-3xl border border-[#123D35]/08 bg-white p-5 shadow-[0_10px_28px_-20px_rgba(18,61,53,0.3)]">
+          <h2
+            className="text-lg font-semibold text-[#123D35]"
+            style={{ fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif' }}
+          >
+            Acompanhantes
+          </h2>
+          <p className="mt-1 mb-3 text-[13px] text-[#263238]/60">
+            Pessoas que estão na estadia com você.
+          </p>
+          <div className="space-y-3">
+            {acompanhantes.map((nomeAcompanhante, i) => (
+              <div key={`acompanhante-${i}`} className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setAcompanhantes((prev) => prev.filter((_, idx) => idx !== i))
+                  }
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#123D35]/15 bg-[#F8FAF8] text-[#123D35]"
+                  aria-label={`Remover acompanhante ${i + 1}`}
+                >
+                  <Minus className="h-5 w-5" />
+                </button>
+                <input
+                  type="text"
+                  value={nomeAcompanhante}
+                  onChange={(e) =>
+                    setAcompanhantes((prev) =>
+                      prev.map((item, idx) => (idx === i ? e.target.value : item))
+                    )
+                  }
+                  placeholder={`Nome do acompanhante ${i + 1}`}
+                  className="min-h-[52px] w-full rounded-2xl border border-[#123D35]/15 bg-[#F8FAF8] px-4 text-[16px] text-[#123D35] outline-none ring-[#18B8B0] placeholder:text-[#123D35]/35 focus:border-[#18B8B0] focus:ring-2"
+                />
+              </div>
+            ))}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setAcompanhantes((prev) => (prev.length >= 12 ? prev : [...prev, ""]))}
+                disabled={acompanhantes.length >= 12}
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#18B8B0] text-white disabled:opacity-40"
+                aria-label="Adicionar acompanhante"
+              >
+                <Plus className="h-5 w-5" />
+              </button>
+              <p className="text-[13px] text-[#263238]/55">
+                {acompanhantes.length >= 12
+                  ? "Limite de 12 acompanhantes."
+                  : acompanhantes.length
+                    ? "Toque em + para incluir outra pessoa."
+                    : "Toque em + para incluir quem está com você."}
+              </p>
+            </div>
           </div>
         </section>
 

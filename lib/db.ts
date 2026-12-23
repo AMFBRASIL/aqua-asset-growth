@@ -92,8 +92,16 @@ CREATE TABLE IF NOT EXISTS checkin_photos (
   data_url text NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS checkin_companions (
+  id uuid PRIMARY KEY,
+  checkin_id uuid NOT NULL REFERENCES checkins(id) ON DELETE CASCADE,
+  sort_order integer NOT NULL,
+  nome text NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS checkins_signed_at_idx ON checkins (signed_at DESC);
 CREATE INDEX IF NOT EXISTS checkin_photos_checkin_id_idx ON checkin_photos (checkin_id, sort_order);
+CREATE INDEX IF NOT EXISTS checkin_companions_checkin_id_idx ON checkin_companions (checkin_id, sort_order);
 `;
 
 export async function ensureCheckinSchema(): Promise<void> {
