@@ -297,7 +297,9 @@ function escapeCheckoutHtml(s: string) {
 }
 
 /** Check-out: cópia para contratos e para o hóspede (assinatura + fotos) */
-export async function sendCheckoutEmails(params: SendCheckoutEmailParams): Promise<void> {
+export async function sendCheckoutEmails(
+  params: SendCheckoutEmailParams
+): Promise<CheckinEmailResults> {
   const apiKey = env("MAILGUN_API_KEY");
   const domain = env("MAILGUN_DOMAIN");
   const from = env("MAILGUN_FROM");
@@ -370,39 +372,50 @@ export async function sendCheckoutEmails(params: SendCheckoutEmailParams): Promi
 
   const signature = parseDataUrl(params.signatureDataUrl);
 
-  async function sendTo(to: string) {
-    const form = new FormData();
-    form.set("from", from!);
-    form.set("to", to);
-    form.set("subject", subject);
-    form.set("text", text);
-    form.set("html", html);
-    form.set("h:Reply-To", params.email);
+  async function sendTo(to: string): Promise<MailgunSendResult> {
+    try {
+      const form = new FormData();
+      form.set("from", from!);
+      form.set("to", to);
+      form.set("subject", subject);
+      form.set("text", text);
+      form.set("html", html);
+      form.set("h:Reply-To", params.email);
 
-    if (signature) {
-      const inlineBytes = new Uint8Array(signature.buffer);
-      form.append("inline", new Blob([inlineBytes], { type: signature.mime }), SIGNATURE_CID);
-      const attachBytes = new Uint8Array(signature.buffer);
-      form.append("attachment", new Blob([attachBytes], { type: signature.mime }), SIGNATURE_CID);
-    }
+      if (signature) {
+        const inlineBytes = new Uint8Array(signature.buffer);
+        form.append("inline", new Blob([inlineBytes], { type: signature.mime }), SIGNATURE_CID);
+        const attachBytes = new Uint8Array(signature.buffer);
+        form.append("attachment", new Blob([attachBytes], { type: signature.mime }), SIGNATURE_CID);
+      }
 
-    appendImageAttachments(form, params.photoDataUrls, "checkout-foto");
+      appendImageAttachments(form, params.photoDataUrls, "checkout-foto");
 
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${auth}`,
-      },
-      body: form,
-    });
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          Authorization: `Basic ${auth}`,
+        },
+        body: form,
+      });
 
-    if (!res.ok) {
-      const detail = await readMailgunError(res);
-      throw new Error(`Mailgun (${res.status}) para ${to}: ${detail}`);
+      if (!res.ok) {
+        const detail = await readMailgunError(res);
+        return { to, ok: false, error: `Mailgun (${res.status}) para ${to}: ${detail}` };
+      }
+
+      const payload = (await res.json().catch(() => ({}))) as { id?: string };
+      return { to, ok: true, id: typeof payload.id === "string" ? payload.id : undefined };
+    } catch (e) {
+      return {
+        to,
+        ok: false,
+        error: e instanceof Error ? e.message : `Falha ao enviar para ${to}`,
+      };
     }
   }
 
-  await sendTo(contractsTo);
-  await sendTo(params.email);
+  const [contratos, hospede] = await Promise.all([sendTo(contractsTo), sendTo(params.email)]);
+  return { contratos, hospede };
 }
 

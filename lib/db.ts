@@ -159,9 +159,39 @@ CREATE TABLE IF NOT EXISTS checkin_companions (
   nome text NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS checkouts (
+  id uuid PRIMARY KEY,
+  nome text NOT NULL,
+  email text NOT NULL,
+  telefone text NOT NULL,
+  tudo_bem boolean NOT NULL,
+  teve_problema boolean NOT NULL,
+  problema_detalhe text,
+  sugestoes text,
+  submitted_at timestamptz NOT NULL,
+  submitted_at_local text NOT NULL,
+  signature_data_url text NOT NULL,
+  email_contratos_to text,
+  email_contratos_status text,
+  email_contratos_id text,
+  email_hospede_status text,
+  email_hospede_id text,
+  email_error text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS checkout_photos (
+  id uuid PRIMARY KEY,
+  checkout_id uuid NOT NULL REFERENCES checkouts(id) ON DELETE CASCADE,
+  sort_order integer NOT NULL,
+  data_url text NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS checkins_signed_at_idx ON checkins (signed_at DESC);
 CREATE INDEX IF NOT EXISTS checkin_photos_checkin_id_idx ON checkin_photos (checkin_id, sort_order);
 CREATE INDEX IF NOT EXISTS checkin_companions_checkin_id_idx ON checkin_companions (checkin_id, sort_order);
+CREATE INDEX IF NOT EXISTS checkouts_submitted_at_idx ON checkouts (submitted_at DESC);
+CREATE INDEX IF NOT EXISTS checkout_photos_checkout_id_idx ON checkout_photos (checkout_id, sort_order);
 `;
 
 const MYSQL_SCHEMA_SQL = [
@@ -200,6 +230,33 @@ const MYSQL_SCHEMA_SQL = [
     nome varchar(120) NOT NULL,
     CONSTRAINT checkin_companions_checkin_fk FOREIGN KEY (checkin_id) REFERENCES checkins(id) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS checkouts (
+    id char(36) PRIMARY KEY,
+    nome varchar(120) NOT NULL,
+    email varchar(255) NOT NULL,
+    telefone varchar(40) NOT NULL,
+    tudo_bem tinyint(1) NOT NULL,
+    teve_problema tinyint(1) NOT NULL,
+    problema_detalhe text NULL,
+    sugestoes text NULL,
+    submitted_at datetime NOT NULL,
+    submitted_at_local varchar(120) NOT NULL,
+    signature_data_url longtext NOT NULL,
+    email_contratos_to varchar(255) NULL,
+    email_contratos_status varchar(40) NULL,
+    email_contratos_id varchar(120) NULL,
+    email_hospede_status varchar(40) NULL,
+    email_hospede_id varchar(120) NULL,
+    email_error text NULL,
+    created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS checkout_photos (
+    id char(36) PRIMARY KEY,
+    checkout_id char(36) NOT NULL,
+    sort_order int NOT NULL,
+    data_url longtext NOT NULL,
+    CONSTRAINT checkout_photos_checkout_fk FOREIGN KEY (checkout_id) REFERENCES checkouts(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 ];
 
 async function ensureMysqlIndexes() {
@@ -207,6 +264,8 @@ async function ensureMysqlIndexes() {
     ["checkins", "checkins_signed_at_idx", "signed_at"],
     ["checkin_photos", "checkin_photos_checkin_id_idx", "checkin_id, sort_order"],
     ["checkin_companions", "checkin_companions_checkin_id_idx", "checkin_id, sort_order"],
+    ["checkouts", "checkouts_submitted_at_idx", "submitted_at"],
+    ["checkout_photos", "checkout_photos_checkout_id_idx", "checkout_id, sort_order"],
   ] as const;
 
   for (const [table, indexName, columns] of indexes) {

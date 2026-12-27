@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { saveCheckout, updateCheckoutEmailStatus } from "@/lib/checkout-store";
 import { sendCheckoutEmails } from "@/lib/mailgun";
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -79,21 +80,62 @@ export async function POST(request: Request) {
     const submittedAtIso = now.toISOString();
     const submittedAtLocal = formatBrazilDateTime(now);
 
-    await sendCheckoutEmails({
+    const checkoutId = await saveCheckout({
       nome,
       email,
       telefone,
       tudoBem,
       teveProblema,
-      problemaDetalhe,
+      problemaDetalhe: teveProblema ? problemaDetalhe : "",
       sugestoes,
-      submittedAtLocal,
       submittedAtIso,
+      submittedAtLocal,
       signatureDataUrl,
       photoDataUrls,
     });
 
-    return NextResponse.json({ ok: true, submittedAtLocal, submittedAtIso });
+    let emailsSent = false;
+    try {
+      const emailResults = await sendCheckoutEmails({
+        nome,
+        email,
+        telefone,
+        tudoBem,
+        teveProblema,
+        problemaDetalhe,
+        sugestoes,
+        submittedAtLocal,
+        submittedAtIso,
+        signatureDataUrl,
+        photoDataUrls,
+      });
+      await updateCheckoutEmailStatus(checkoutId, emailResults);
+      emailsSent = emailResults.contratos.ok && emailResults.hospede.ok;
+      if (!emailsSent) {
+        console.error("[api/checkout] email", emailResults);
+      }
+    } catch (emailError) {
+      console.error("[api/checkout] email", emailError);
+      const message = emailError instanceof Error ? emailError.message : "Falha no envio";
+      await updateCheckoutEmailStatus(checkoutId, {
+        contratos: {
+          to: process.env.CHECKIN_TO_EMAIL || "contratos@ibiunature.com.br",
+          ok: false,
+          error: message,
+        },
+        hospede: { to: email, ok: false, error: message },
+      }).catch((updateError) => {
+        console.error("[api/checkout] email status", updateError);
+      });
+    }
+
+    return NextResponse.json({
+      ok: true,
+      id: checkoutId,
+      submittedAtLocal,
+      submittedAtIso,
+      emailsSent,
+    });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Erro ao processar check-out.";
     console.error("[api/checkout]", e);
