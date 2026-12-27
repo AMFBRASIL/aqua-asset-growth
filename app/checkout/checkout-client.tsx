@@ -42,13 +42,30 @@ export default function CheckoutClient() {
   const [photos, setPhotos] = useState<string[]>([]);
   const [hasStroke, setHasStroke] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
+  const [logLines, setLogLines] = useState<string[]>([]);
+  const [logFailed, setLogFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ submittedAtLocal: string } | null>(null);
+  const [done, setDone] = useState<{ submittedAtLocal: string; emailsSent: boolean } | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawing = useRef(false);
   const last = useRef<{ x: number; y: number } | null>(null);
+  const logEndRef = useRef<HTMLDivElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+
+  function pushLog(line: string) {
+    const ts = new Date().toLocaleTimeString("pt-BR", { hour12: false });
+    setLogLines((prev) => [...prev, `[${ts}] ${line}`]);
+  }
+
+  useEffect(() => {
+    logEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [logLines]);
+
+  function sleep(ms: number) {
+    return new Promise((r) => setTimeout(r, ms));
+  }
 
   const resizeCanvas = useCallback(() => {
     const canvas = canvasRef.current;
@@ -130,16 +147,21 @@ export default function CheckoutClient() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setLogFailed(false);
 
-    if (!form.nome.trim() || form.nome.trim().length < 3) {
+    const nome = form.nome.trim();
+    const email = form.email.trim();
+    const telefone = form.telefone.trim();
+
+    if (!nome || nome.length < 3) {
       setError("Informe o nome completo.");
       return;
     }
-    if (!form.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setError("Informe um e-mail válido.");
       return;
     }
-    if (!form.telefone.trim() || form.telefone.trim().length < 8) {
+    if (!telefone || telefone.length < 8) {
       setError("Informe um telefone com DDD.");
       return;
     }
@@ -161,15 +183,47 @@ export default function CheckoutClient() {
     }
 
     setSubmitting(true);
+    setLogOpen(true);
+    setLogLines([]);
+
     try {
+      pushLog("Processando...");
+      await sleep(350);
+      pushLog(`Validando dados de ${nome}...`);
+      await sleep(280);
+
+      pushLog(`Avaliação: tudo correu bem? ${form.tudoBem ? "Sim" : "Não"}`);
+      pushLog(`Houve algum problema? ${form.teveProblema ? "Sim" : "Não"}`);
+      if (form.teveProblema) {
+        pushLog("Registrando detalhe do problema...");
+      }
+      if (form.sugestoes.trim()) {
+        pushLog("Registrando sugestões...");
+      }
+      await sleep(320);
+
+      pushLog("Capturando assinatura (imagem PNG)...");
       const signatureDataUrl = canvasRef.current.toDataURL("image/png");
+      await sleep(320);
+
+      pushLog("Montando registro de saída com data e horário...");
+      await sleep(280);
+
+      pushLog("Salvando check-out...");
+      pushLog("Enviando para contratos@ibiunature.com.br...");
+      pushLog(`Enviando cópia para ${email}...`);
+      pushLog("Anexando assinatura como imagem (Mailgun)...");
+      if (photos.length) {
+        pushLog(`Anexando ${photos.length} foto(s)/comprovante(s)...`);
+      }
+
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          nome: form.nome.trim(),
-          email: form.email.trim(),
-          telefone: form.telefone.trim(),
+          nome,
+          email,
+          telefone,
           tudoBem: form.tudoBem,
           teveProblema: form.teveProblema,
           problemaDetalhe: form.problemaDetalhe.trim(),
@@ -181,13 +235,30 @@ export default function CheckoutClient() {
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
         submittedAtLocal?: string;
+        emailsSent?: boolean;
       };
       if (!res.ok) {
         throw new Error(data.error || "Não foi possível concluir o check-out.");
       }
-      setDone({ submittedAtLocal: data.submittedAtLocal || "" });
+
+      if (data.emailsSent === false) {
+        pushLog("Check-out salvo. O e-mail não foi confirmado pelo Mailgun.");
+      } else {
+        pushLog("E-mails enviados com sucesso.");
+      }
+      pushLog(`Registro: ${data.submittedAtLocal || "ok"}`);
+      pushLog("CHECK-OUT CONCLUÍDO.");
+      await sleep(700);
+      setDone({
+        submittedAtLocal: data.submittedAtLocal || "",
+        emailsSent: data.emailsSent !== false,
+      });
+      setLogOpen(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro ao enviar. Tente novamente.");
+      const msg = err instanceof Error ? err.message : "Erro ao enviar. Tente novamente.";
+      pushLog(`ERRO: ${msg}`);
+      setLogFailed(true);
+      setError(msg);
     } finally {
       setSubmitting(false);
     }
@@ -214,8 +285,17 @@ export default function CheckoutClient() {
             ) : null}
           </p>
           <p className="mb-6 text-sm leading-relaxed text-[#263238]/60">
-            Enviamos assinatura, dados e anexos para o seu e-mail e para{" "}
-            <span className="font-medium text-[#123D35]">contratos@ibiunature.com.br</span>.
+            {done.emailsSent ? (
+              <>
+                Enviamos assinatura, dados e anexos para o seu e-mail e para{" "}
+                <span className="font-medium text-[#123D35]">contratos@ibiunature.com.br</span>.
+              </>
+            ) : (
+              <>
+                O check-out ficou registrado. A cópia por e-mail não foi confirmada agora; a
+                recepção consegue consultar o registro interno.
+              </>
+            )}
           </p>
           <Link
             href="/servicos"
@@ -230,6 +310,60 @@ export default function CheckoutClient() {
 
   return (
     <div className="min-h-screen bg-[#F8FAF8] pb-28">
+      {logOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Log do check-out"
+        >
+          <div className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#1f2a28] bg-[#0b0f0e] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#1f2a28] px-4 py-3">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#18B8B0]">
+                  checkout · processo
+                </p>
+                <p className="font-mono text-sm text-[#c8d6d2]">
+                  {logFailed ? "falha" : submitting ? "em execução..." : "finalizado"}
+                </p>
+              </div>
+              {logFailed ? (
+                <button
+                  type="button"
+                  onClick={() => setLogOpen(false)}
+                  className="rounded-lg border border-[#333] px-3 py-1.5 font-mono text-xs text-[#c8d6d2]"
+                >
+                  Fechar
+                </button>
+              ) : (
+                <Loader2 className="h-4 w-4 animate-spin text-[#18B8B0]" />
+              )}
+            </div>
+            <div className="min-h-[220px] flex-1 overflow-y-auto px-4 py-4 font-mono text-[13px] leading-relaxed">
+              {logLines.map((line, i) => (
+                <p
+                  key={`${i}-${line.slice(0, 24)}`}
+                  className={
+                    line.includes("ERRO")
+                      ? "text-[#ff6b6b]"
+                      : line.includes("CONCLUÍDO") || line.includes("sucesso")
+                        ? "text-[#5ddea8]"
+                        : "text-[#9ae6d0]"
+                  }
+                >
+                  <span className="text-[#4a6b63] select-none">&gt; </span>
+                  {line}
+                </p>
+              ))}
+              {submitting && !logFailed ? (
+                <p className="mt-1 animate-pulse text-[#4a6b63]">_</p>
+              ) : null}
+              <div ref={logEndRef} />
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       <header className="relative overflow-hidden">
         <div
           className="absolute inset-0 bg-cover bg-center"
