@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Eraser,
+  Info,
   Loader2,
   Minus,
   Plus,
@@ -24,6 +25,7 @@ import {
 import {
   checkinClauses,
   checkinHighlights,
+  checkinNotices,
   CHECKIN_CONTRACT_VERSION,
   CHECKIN_DECLARATION,
   CHECKIN_POOL_CHILDREN_ALERT,
@@ -516,6 +518,24 @@ export default function CheckinClient() {
           <p className="text-[14px] leading-relaxed text-[#7a271a]/95">{CHECKIN_POOL_CHILDREN_ALERT}</p>
         </section>
 
+        <section
+          className="rounded-3xl border border-[#D7B77A]/60 bg-[#fffaf0] p-5 shadow-[0_10px_28px_-20px_rgba(138,90,0,0.25)]"
+          aria-label="Avisos importantes"
+        >
+          <div className="mb-3 flex items-center gap-2 text-[#8a5a00]">
+            <Info className="h-5 w-5 shrink-0" strokeWidth={2.25} />
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em]">Avisos importantes</p>
+          </div>
+          <div className="space-y-3">
+            {checkinNotices.map((n) => (
+              <article key={n.id} className="rounded-2xl border border-[#D7B77A]/35 bg-white/70 p-4">
+                <h3 className="mb-1.5 text-[14px] font-semibold leading-snug text-[#6b4700]">{n.title}</h3>
+                <p className="text-[13px] leading-relaxed text-[#5c4310]/90">{n.body}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
         <section className="rounded-3xl border border-[#18B8B0]/25 bg-white p-5 shadow-[0_10px_28px_-20px_rgba(18,61,53,0.3)]">
           <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#18B8B0]">
             Leitura rápida
@@ -542,7 +562,9 @@ export default function CheckinClient() {
             onClick={() => setShowFullContract((v) => !v)}
             className="mt-4 flex min-h-[48px] w-full items-center justify-between rounded-2xl bg-[#F8FAF8] px-4 text-left text-[14px] font-semibold text-[#123D35]"
           >
-            {showFullContract ? "Ocultar contrato completo" : "Ver contrato completo (14 cláusulas)"}
+            {showFullContract
+              ? "Ocultar contrato completo"
+              : `Ver contrato completo (${checkinClauses.length} cláusulas)`}
             <ChevronDown
               className={`h-5 w-5 shrink-0 transition-transform ${showFullContract ? "rotate-180" : ""}`}
             />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, Loader2, LogIn, LogOut, Search, X } from "lucide-react";
+import { ChevronRight, FileDown, Loader2, LogIn, LogOut, Search, X } from "lucide-react";
 import type {
   CheckinDetail,
   CheckinListItem,
@@ -87,6 +87,35 @@ export default function CheckinRelatorioClient() {
   const [detail, setDetail] = useState<ReportDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [pdfLoading, setPdfLoading] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+
+  async function downloadPdf(id: string) {
+    setPdfLoading(true);
+    setPdfError(null);
+    try {
+      const res = await fetch(`/api/checkin-relatorio/pdf?id=${encodeURIComponent(id)}`);
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(data.error || "Não foi possível gerar o PDF.");
+      }
+      const blob = await res.blob();
+      const disposition = res.headers.get("Content-Disposition") || "";
+      const filename = /filename="([^"]+)"/.exec(disposition)?.[1] || `checkin-${id}.pdf`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (err) {
+      setPdfError(err instanceof Error ? err.message : "Não foi possível gerar o PDF.");
+    } finally {
+      setPdfLoading(false);
+    }
+  }
 
   async function loadList() {
     setLoading(true);
@@ -160,12 +189,14 @@ export default function CheckinRelatorioClient() {
     setDetail(null);
     setDetailError(null);
     setDetailLoading(false);
+    setPdfError(null);
   }
 
   async function openDetail(kind: Kind, id: string) {
     setOpen({ kind, id });
     setDetail(null);
     setDetailError(null);
+    setPdfError(null);
     setDetailLoading(true);
     const noun = kind === "checkin" ? "check-in" : "check-out";
     try {
@@ -622,13 +653,39 @@ export default function CheckinRelatorioClient() {
             </div>
 
             <div className="shrink-0 border-t border-[#123D35]/08 bg-white px-5 py-4 sm:px-8">
-              <button
-                type="button"
-                onClick={closeDetail}
-                className="inline-flex min-h-[48px] w-full items-center justify-center rounded-2xl bg-[#123D35] text-[15px] font-semibold text-white"
-              >
-                Fechar detalhes
-              </button>
+              {pdfError ? (
+                <p className="mb-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 text-[13px] text-red-700">
+                  {pdfError}
+                </p>
+              ) : null}
+              <div className={`grid gap-3 ${open.kind === "checkin" ? "sm:grid-cols-[1fr_1.4fr]" : ""}`}>
+                <button
+                  type="button"
+                  onClick={closeDetail}
+                  className={`inline-flex min-h-[48px] w-full items-center justify-center rounded-2xl text-[15px] font-semibold ${
+                    open.kind === "checkin"
+                      ? "border border-[#123D35]/15 bg-white text-[#123D35]"
+                      : "bg-[#123D35] text-white"
+                  }`}
+                >
+                  Fechar detalhes
+                </button>
+                {open.kind === "checkin" ? (
+                  <button
+                    type="button"
+                    onClick={() => void downloadPdf(open.id)}
+                    disabled={pdfLoading || !detail || detail.kind !== "checkin"}
+                    className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-[#123D35] text-[15px] font-semibold text-white disabled:opacity-60"
+                  >
+                    {pdfLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <FileDown className="h-5 w-5" />
+                    )}
+                    {pdfLoading ? "Gerando PDF…" : "Baixar check-in em PDF"}
+                  </button>
+                ) : null}
+              </div>
             </div>
           </aside>
         </div>
