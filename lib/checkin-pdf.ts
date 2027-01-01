@@ -1,6 +1,11 @@
 import path from "node:path";
 import PDFDocument from "pdfkit";
-import { CHECKIN_LOCADOR, getCheckinContract } from "@/lib/checkin-contrato";
+import {
+  CHECKIN_CONTRACT_VERSION,
+  CHECKIN_LOCADOR,
+  getCheckinContract,
+  type CheckinContractContent,
+} from "@/lib/checkin-contrato";
 import type { CheckinDetail } from "@/lib/checkin-types";
 
 const GREEN = "#123D35";
@@ -50,6 +55,9 @@ export function checkinPdfFilename(detail: CheckinDetail) {
 
 export async function buildCheckinPdf(detail: CheckinDetail): Promise<Buffer> {
   const { content, exact } = getCheckinContract(detail.contractVersion);
+  const current = getCheckinContract(CHECKIN_CONTRACT_VERSION).content;
+  // Check-ins assinados em versão anterior também recebem as regras vigentes, como anexo.
+  const appendCurrent = content.version !== current.version;
 
   const doc = new PDFDocument({
     size: "A4",
@@ -200,6 +208,37 @@ export async function buildCheckinPdf(detail: CheckinDetail): Promise<Buffer> {
     { size: 9 }
   );
 
+  function writeContract(c: CheckinContractContent) {
+    box("Aviso crítico — piscina e crianças", c.poolChildrenAlert, { bg: RED_BG, accent: RED });
+    for (const n of c.notices) {
+      box(n.title, n.body, { bg: AMBER_BG, accent: AMBER });
+    }
+
+    ensure(30);
+    doc.font("Helvetica-Bold").fontSize(10).fillColor(GREEN).text("Ciência das regras principais", MARGIN, y);
+    y = doc.y + 6;
+    for (const h of c.highlights) {
+      doc.font("Helvetica").fontSize(9);
+      const hh = doc.heightOfString(h, { width: CONTENT_W - 14, lineGap: 1.5 });
+      ensure(hh + 3);
+      doc.fillColor(TEAL).text("•", MARGIN, y);
+      doc.fillColor(TEXT).text(h, MARGIN + 12, y, { width: CONTENT_W - 14, lineGap: 1.5 });
+      y = doc.y + 3;
+    }
+    y += 6;
+
+    doc.font("Helvetica-Bold").fontSize(10).fillColor(GREEN);
+    ensure(24);
+    doc.text("Cláusulas", MARGIN, y);
+    y = doc.y + 6;
+    for (const cl of c.clauses) {
+      ensure(50);
+      doc.font("Helvetica-Bold").fontSize(9.5).fillColor(GREEN).text(cl.title, MARGIN, y, { width: CONTENT_W });
+      y = doc.y + 3;
+      paragraph(cl.body, { size: 9 });
+    }
+  }
+
   // ---------- Termo ----------
   sectionTitle(`Termo aceito — versão ${content.version}`);
   if (!exact) {
@@ -208,34 +247,7 @@ export async function buildCheckinPdf(detail: CheckinDetail): Promise<Buffer> {
       { size: 8.5, color: MUTED }
     );
   }
-  box("Aviso crítico — piscina e crianças", content.poolChildrenAlert, { bg: RED_BG, accent: RED });
-  for (const n of content.notices) {
-    box(n.title, n.body, { bg: AMBER_BG, accent: AMBER });
-  }
-
-  ensure(30);
-  doc.font("Helvetica-Bold").fontSize(10).fillColor(GREEN).text("Ciência das regras principais", MARGIN, y);
-  y = doc.y + 6;
-  for (const h of content.highlights) {
-    doc.font("Helvetica").fontSize(9);
-    const hh = doc.heightOfString(h, { width: CONTENT_W - 14, lineGap: 1.5 });
-    ensure(hh + 3);
-    doc.fillColor(TEAL).text("•", MARGIN, y);
-    doc.fillColor(TEXT).text(h, MARGIN + 12, y, { width: CONTENT_W - 14, lineGap: 1.5 });
-    y = doc.y + 3;
-  }
-  y += 6;
-
-  doc.font("Helvetica-Bold").fontSize(10).fillColor(GREEN);
-  ensure(24);
-  doc.text("Cláusulas", MARGIN, y);
-  y = doc.y + 6;
-  for (const c of content.clauses) {
-    ensure(50);
-    doc.font("Helvetica-Bold").fontSize(9.5).fillColor(GREEN).text(c.title, MARGIN, y, { width: CONTENT_W });
-    y = doc.y + 3;
-    paragraph(c.body, { size: 9 });
-  }
+  writeContract(content);
 
   // ---------- Declaração e assinatura ----------
   sectionTitle("Declaração e assinatura");
@@ -265,6 +277,19 @@ export async function buildCheckinPdf(detail: CheckinDetail): Promise<Buffer> {
     { width: CONTENT_W }
   );
   y = doc.y + 6;
+
+  // ---------- Regras vigentes (anexo para versões anteriores) ----------
+  if (appendCurrent) {
+    doc.addPage();
+    y = MARGIN;
+    sectionTitle(`Anexo — regras vigentes do check-in (versão ${current.version})`);
+    paragraph(
+      `Este check-in foi assinado em ${detail.signedAtLocal}, na versão ${content.version} do termo, reproduzida nas páginas anteriores junto com a assinatura. As regras abaixo são as vigentes no check-in digital a partir da versão ${current.version} e complementam o termo aceito.`,
+      { size: 8.5, color: MUTED }
+    );
+    writeContract(current);
+    box(`Declaração vigente — versão ${current.version}`, current.declaration, { bg: SOFT, accent: GREEN });
+  }
 
   // ---------- Fotos ----------
   sectionTitle(`Fotos e comprovantes (${detail.photos.length})`);
