@@ -56,8 +56,10 @@ export function checkinPdfFilename(detail: CheckinDetail) {
 export async function buildCheckinPdf(detail: CheckinDetail): Promise<Buffer> {
   const { content, exact } = getCheckinContract(detail.contractVersion);
   const current = getCheckinContract(CHECKIN_CONTRACT_VERSION).content;
-  // Check-ins assinados em versão anterior também recebem as regras vigentes, como anexo.
-  const appendCurrent = content.version !== current.version;
+  // Check-ins assinados em versão anterior recebem as regras vigentes como termo principal;
+  // o texto originalmente aceito fica preservado em anexo, junto com a assinatura.
+  const signedOlderVersion = content.version !== current.version;
+  const mainContract = signedOlderVersion ? current : content;
 
   const doc = new PDFDocument({
     size: "A4",
@@ -142,7 +144,9 @@ export async function buildCheckinPdf(detail: CheckinDetail): Promise<Buffer> {
   doc.font("Helvetica").fontSize(10).fillColor("#e6f1ee");
   doc.text(`Assinado em ${detail.signedAtLocal}`, MARGIN, 78, { width: CONTENT_W });
   doc.text(
-    `Versão do termo: ${detail.contractVersion}${exact ? "" : " (texto da versão vigente)"}  ·  Registro ${detail.id}`,
+    signedOlderVersion
+      ? `Assinado na versão ${detail.contractVersion}  ·  Regras vigentes: versão ${current.version}  ·  Registro ${detail.id}`
+      : `Versão do termo: ${detail.contractVersion}${exact ? "" : " (texto da versão vigente)"}  ·  Registro ${detail.id}`,
     MARGIN,
     93,
     { width: CONTENT_W }
@@ -240,18 +244,35 @@ export async function buildCheckinPdf(detail: CheckinDetail): Promise<Buffer> {
   }
 
   // ---------- Termo ----------
-  sectionTitle(`Termo aceito — versão ${content.version}`);
+  sectionTitle(
+    signedOlderVersion
+      ? `Regras do check-in — versão vigente ${current.version}`
+      : `Termo aceito — versão ${content.version}`
+  );
   if (!exact) {
     paragraph(
       `O check-in foi assinado na versão ${detail.contractVersion}, cujo texto integral não está arquivado. Abaixo consta o texto da versão vigente (${content.version}).`,
       { size: 8.5, color: MUTED }
     );
   }
-  writeContract(content);
+  if (signedOlderVersion) {
+    paragraph(
+      `Este check-in foi assinado em ${detail.signedAtLocal}, quando o termo estava na versão ${content.version}. As regras abaixo são as vigentes (versão ${current.version}) e valem para esta estadia. O texto da versão ${content.version}, aceito na assinatura, está reproduzido no anexo ao final.`,
+      { size: 8.5, color: MUTED }
+    );
+  }
+  writeContract(mainContract);
+  if (signedOlderVersion) {
+    box(`Declaração vigente — versão ${current.version}`, current.declaration, { bg: SOFT, accent: GREEN });
+  }
 
   // ---------- Declaração e assinatura ----------
   sectionTitle("Declaração e assinatura");
-  box("Aceite do hóspede", content.declaration, { bg: SOFT, accent: GREEN });
+  box(
+    signedOlderVersion ? `Aceite do hóspede — versão ${content.version}` : "Aceite do hóspede",
+    content.declaration,
+    { bg: SOFT, accent: GREEN }
+  );
 
   const signature = parseImage(detail.signatureDataUrl);
   const SIG_H = 120;
@@ -278,17 +299,16 @@ export async function buildCheckinPdf(detail: CheckinDetail): Promise<Buffer> {
   );
   y = doc.y + 6;
 
-  // ---------- Regras vigentes (anexo para versões anteriores) ----------
-  if (appendCurrent) {
+  // ---------- Anexo: texto originalmente aceito (versões anteriores) ----------
+  if (signedOlderVersion) {
     doc.addPage();
     y = MARGIN;
-    sectionTitle(`Anexo — regras vigentes do check-in (versão ${current.version})`);
+    sectionTitle(`Anexo — termo aceito na assinatura (versão ${content.version})`);
     paragraph(
-      `Este check-in foi assinado em ${detail.signedAtLocal}, na versão ${content.version} do termo, reproduzida nas páginas anteriores junto com a assinatura. As regras abaixo são as vigentes no check-in digital a partir da versão ${current.version} e complementam o termo aceito.`,
+      `Texto integral da versão ${content.version}, vigente quando este check-in foi assinado em ${detail.signedAtLocal}.`,
       { size: 8.5, color: MUTED }
     );
-    writeContract(current);
-    box(`Declaração vigente — versão ${current.version}`, current.declaration, { bg: SOFT, accent: GREEN });
+    writeContract(content);
   }
 
   // ---------- Fotos ----------
